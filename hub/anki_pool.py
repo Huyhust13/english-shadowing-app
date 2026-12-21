@@ -92,6 +92,19 @@ class AnkiPool:
     def is_connected(self, user_id):
         return AccountStore(self.db_path, user_id).load() is not None
 
+    def has_local_collection(self, user_id):
+        return os.path.isfile(os.path.join(self.collection_dir(user_id), "collection.anki2"))
+
+    def is_active_vocab(self, user_id):
+        """True if the user connected AnkiWeb OR has cards in their local collection."""
+        if not self.available:
+            return False
+        if self.is_connected(user_id):
+            return True
+        if not self.has_local_collection(user_id):
+            return False
+        return self.get(user_id).card_count() > 0
+
     def start(self):
         threading.Thread(target=self._loop, name="anki-pool", daemon=True).start()
 

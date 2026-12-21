@@ -52,8 +52,11 @@ hub/                      the Python package (back end)
   telegram_bot.py         bot inbox: links Telegram chats to accounts
   reminders.py            ReminderService: daily per-user reminder scheduler
   titles.py               clip-title lookup with SSRF protection
+  starter_decks.py        4 curated Starter Decks (TTS-tagged, 10 new/day)
+  curated_clips.py        8 curated TED talks + 3 offline TTS practice drills
+  shadowing_studio.py     YouTube/SRT/VTT/JSON3 parser, sentence merger, cache, clip CRUD, dictionary
   routes/                 one Flask blueprint per area of the API
-    pages.py  auth.py  api.py  anki.py  me.py  admin.py
+    pages.py  auth.py  api.py  anki.py  me.py  admin.py  shadowing.py
 web/                      pages, shared JS/CSS, service worker, manifest
 tests/                    pytest suite (auth, isolation, CSRF, reminders)
 deploy/                   systemd unit + install script
@@ -300,12 +303,15 @@ many IPs quickly.
 
 ```
 users ──┬──< sessions          (user_id, date, loggedAt, clip, reps, confidence, notes)
+        ├──< shadowing_clips   (user_id, source_type, youtube_id, title, segments_json, has_vi)
         ├──< practice_days     (user_id, date) PK, note
         ├──1 anki_accounts     AnkiWeb session key (never the password)
         ├──1 telegram_links    chat_id
         ├──< telegram_link_tokens   15-minute tokens for linking
         ├──< push_subscriptions     one per browser/device
         └──< invites           invite/reset links (hashed tokens)
+yt_subtitle_cache              shared YouTube transcript cache (by youtube_id)
+dict_cache                     shared dictionary lookup cache (by word)
 app_state                      key/value (Telegram offset)
 data/users/<id>/anki/          that user's Anki collection, media, backups
 ```

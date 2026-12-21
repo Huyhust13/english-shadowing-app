@@ -2,7 +2,7 @@
 from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from .. import services
+from .. import services, starter_decks
 from ..anki_pool import anki_service
 from ..security import client_ip, limiter, login_required
 
@@ -74,7 +74,42 @@ def undo():
 
 @bp.post("/sync")
 def sync():
-    return jsonify(g.anki.sync(force_download=bool(_data().get("forceDownload"))))
+    data = _data()
+    return jsonify(g.anki.sync(force_download=bool(data.get("forceDownload")),
+                               force_upload=bool(data.get("forceUpload"))))
+
+
+@bp.get("/starter-decks")
+def list_starter_decks():
+    catalog = starter_decks.list_starter_decks()
+    counts = g.anki.deck_card_counts()
+    for item in catalog:
+        item["installedCount"] = counts.get(item["deckName"], 0)
+    return jsonify(catalog)
+
+
+@bp.post("/starter-decks/<deck_id>/import")
+def import_starter_deck(deck_id):
+    deck = starter_decks.get_starter_deck(deck_id)
+    if not deck:
+        return jsonify(error="No such starter deck."), 404
+    result = g.anki.import_starter_deck(deck)
+    return jsonify(result), 201
+
+
+@bp.post("/quick-add")
+def quick_add():
+    data = _data()
+    word = str(data.get("word") or "").strip()
+    meaning = str(data.get("meaning") or "").strip()
+    ipa = str(data.get("ipa") or "").strip()
+    example = str(data.get("example") or "").strip()
+    notes = str(data.get("notes") or "").strip()
+    deck_name = str(data.get("deck") or "From Shadowing").strip() or "From Shadowing"
+    tags = data.get("tags") if isinstance(data.get("tags"), list) else ["shadowing"]
+    result = g.anki.quick_add_word(word=word, meaning=meaning, ipa=ipa, example=example,
+                                   notes=notes, deck_name=deck_name, tags=tags)
+    return jsonify(result), 201
 
 
 @bp.post("/login")

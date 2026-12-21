@@ -115,9 +115,10 @@ class ReminderService:
         return sent
 
     def _anki_days(self, user):
-        """Review counts per local day, after a sync so phone/desktop reviews count; None if no Anki."""
-        if not self.pool.available or not self.pool.is_connected(user["id"]):
+        """Review counts per local day (syncing first only if connected to AnkiWeb); None if inactive."""
+        if not self.pool.available or not self.pool.is_active_vocab(user["id"]):
             return None
         svc = self.pool.get(user["id"])
-        svc.sync()
+        if self.pool.is_connected(user["id"]):
+            svc.sync()
         return svc.review_days(zoneinfo.ZoneInfo(user["timezone"]))

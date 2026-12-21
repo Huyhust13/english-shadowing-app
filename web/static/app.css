@@ -62,14 +62,16 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 .app-nav .nav-inner {
-  max-width: 880px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   gap: 14px;
   height: 52px;
 }
+@media (max-width: 640px) { .app-nav .nav-inner { padding: 0 14px; } }
 .app-nav .brand {
   display: flex;
   align-items: center;
@@ -130,7 +132,8 @@ body.hub {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-.hub .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
+.hub .wrap { width: 100%; max-width: none; margin: 0 auto; padding: 24px 24px 64px; }
+@media (max-width: 640px) { .hub .wrap { padding: 18px 14px 56px; } }
 .hub a { color: var(--accent); }
 .hub [hidden] { display: none !important; }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }

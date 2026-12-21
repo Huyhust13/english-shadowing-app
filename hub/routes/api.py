@@ -4,7 +4,7 @@ import zoneinfo
 
 from flask import Blueprint, g, jsonify, request
 
-from .. import activity, services, streak, titles
+from .. import activity, services, shadowing_studio, streak, titles
 from ..db import get_db
 from ..security import login_required
 
@@ -82,18 +82,28 @@ def summary():
     tz = zoneinfo.ZoneInfo(g.user["timezone"])
     today = datetime.datetime.now(tz).date()
     pool = services().pool
-    anki, anki_error, connected = {}, pool.error, False
+    anki, anki_error, connected, active = {}, pool.error, False, False
     if pool.available:
         try:
             connected = pool.is_connected(uid)
-            if connected:
+            active = pool.is_active_vocab(uid)
+            if active:
                 anki = pool.get(uid).review_days(tz)
         except Exception as e:
             anki_error = str(e)
-    days = streak.habit_days(conn, uid, anki if connected else None)
+    days = streak.habit_days(conn, uid, anki if active else None)
     return jsonify(shadow=activity.shadow_days(conn, uid), practice=activity.practice_days(conn, uid),
-                   anki=anki, ankiAvailable=pool.available, ankiConnected=connected, ankiError=anki_error,
-                   today=today.isoformat(), streak=streak.compute(days, today))
+                   anki=anki, ankiAvailable=pool.available, ankiConnected=connected, ankiActive=active,
+                   ankiError=anki_error, today=today.isoformat(), streak=streak.compute(days, today))
+
+
+@bp.get("/dict")
+@login_required
+def dictionary_lookup():
+    try:
+        return jsonify(shadowing_studio.lookup_dictionary(get_db(), request.args.get("word", "")))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
 
 
 @bp.get("/title")

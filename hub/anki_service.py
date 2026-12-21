@@ -29,8 +29,47 @@ from anki.sync import SyncAuth, SyncOutput
 from anki.utils import strip_html
 
 ADD_DECK = "My Words"   # where cards added from this app go
+STARTER_NOTETYPE = "English Hub Vocab"
+STARTER_CONFIG_NAME = "English Hub Starter (10/day)"
+STARTER_NEW_PER_DAY = 10
 SYNC_EVERY = 10 * 60    # background sync interval, seconds
 SYNC_AFTER_REVIEW = 60  # sync this long after the last answer, seconds
+
+STARTER_CSS = """
+.card {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 18px;
+  text-align: center;
+  color: #0F2438;
+  background-color: #FFFFFF;
+  line-height: 1.5;
+  padding: 12px;
+}
+.nightMode.card, .night_mode.card {
+  color: #E6EEF5;
+  background-color: #12212F;
+}
+.eh-word { font-size: 1.8em; font-weight: 700; margin: 10px 0 4px; }
+.eh-ipa { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.9em; color: #557086; margin-bottom: 10px; }
+.nightMode .eh-ipa, .night_mode .eh-ipa { color: #8BA3B8; }
+.eh-meaning { font-size: 1.15em; font-weight: 600; color: #1F6FD1; margin: 10px 0 8px; }
+.nightMode .eh-meaning, .night_mode .eh-meaning { color: #5AA2F5; }
+.eh-example { font-size: 0.95em; margin: 10px auto; max-width: 520px; text-align: left; border-left: 3px solid #1F6FD1; padding: 6px 12px; background: rgba(31,111,209,0.06); border-radius: 0 8px 8px 0; }
+.eh-notes { font-size: 0.82em; color: #557086; margin-top: 10px; }
+.nightMode .eh-notes, .night_mode .eh-notes { color: #8BA3B8; }
+"""
+
+STARTER_QFMT = (
+    '<div class="eh-word">{{Word}}</div>'
+    '{{#IPA}}<div class="eh-ipa">{{IPA}}</div>{{/IPA}}'
+    '<div>{{tts en_US:Word}}</div>'
+)
+STARTER_AFMT = (
+    '{{FrontSide}}<hr id="answer">'
+    '<div class="eh-meaning">{{Meaning}}</div>'
+    '{{#Example}}<div class="eh-example">{{Example}} {{tts en_US:Example}}</div>{{/Example}}'
+    '{{#Notes}}<div class="eh-notes">{{Notes}}</div>{{/Notes}}'
+)
 
 anki.lang.set_lang("en")  # anki.utils.strip_html and translated labels need this, as in Anki desktop
 
@@ -109,8 +148,8 @@ class AnkiService:
     def logout(self):
         self.store.clear()
 
-    def sync(self, force_download=False):
-        """Sync with AnkiWeb. Returns the status dict; never uploads a full collection."""
+    def sync(self, force_download=False, force_upload=False):
+        """Sync with AnkiWeb. Returns the status dict; only does a full upload when force_upload=True."""
         auth = self.auth()
         if not auth:
             self._set_status("needs-login", "Log in to AnkiWeb to sync.")
@@ -121,6 +160,9 @@ class AnkiService:
                 if force_download:
                     out = None
                     self._full_download(auth, None)
+                elif force_upload:
+                    out = None
+                    self._full_upload(auth, None)
                 else:
                     out = self.col.sync_collection(auth, sync_media=True)
                     self._apply_endpoint(out)
@@ -155,10 +197,11 @@ class AnkiService:
             self._full_download(auth, out.server_media_usn)
             return
         if req == out.FULL_UPLOAD:
-            raise AnkiError("AnkiWeb has no collection yet. Upload it from Anki desktop first; "
-                            "this app never uploads a full collection.")
+            raise AnkiError("AnkiWeb has no collection yet. Use \"Upload local to AnkiWeb\" "
+                            "to push your local cards there, or upload from Anki desktop first.")
         raise AnkiError("AnkiWeb asks for a full sync (the copies diverged). Use "
-                        "\"Replace with AnkiWeb copy\" to download AnkiWeb's version here.")
+                        "\"Replace with AnkiWeb copy\" to download AnkiWeb's version, or "
+                        "\"Upload local to AnkiWeb\" to keep your local version.")
 
     def _full_download(self, auth, server_media_usn):
         self._set_status("syncing", "Downloading your collection from AnkiWeb…")
@@ -169,6 +212,15 @@ class AnkiService:
             self.col.reopen(after_full_sync=True)
         if server_media_usn is None:
             self.col.sync_media(auth)
+
+    def _full_upload(self, auth, server_media_usn):
+        self._set_status("syncing", "Uploading your local collection to AnkiWeb…")
+        self.col.close_for_full_sync()
+        try:
+            self.col.full_upload_or_download(auth=auth, server_usn=server_media_usn, upload=True)
+        finally:
+            self.col.reopen(after_full_sync=True)
+        self.col.sync_media(auth)
 
     def _daily_backup(self):
         today = datetime.date.today()
@@ -217,16 +269,31 @@ class AnkiService:
 
     # -- decks & stats --
 
+    def card_count(self):
+        with self.lock:
+            return self.col.card_count()
+
+    def deck_card_counts(self):
+        """Return {deck_full_name: card_count} across the collection."""
+        with self.lock:
+            out = {}
+            for d in self.col.decks.all_names_and_ids():
+                n = len(self.col.decks.cids(d.id, children=False))
+                out[d.name] = n
+            return out
+
     def state(self):
         with self.lock:
             data = self.store.load()
+            count = self.col.card_count()
             return {
                 "available": True,
                 "loggedIn": bool(data),
                 "username": (data or {}).get("username", ""),
                 "sync": dict(self.status),
                 "media": self.media_status(),
-                "cards": self.col.card_count(),
+                "cards": count,
+                "hasLocalCards": count > 0,
             }
 
     def decks(self):
@@ -362,6 +429,104 @@ class AnkiService:
             return [{"id": m["id"], "name": m["name"], "fields": [f["name"] for f in m["flds"]]}
                     for m in self.col.models.all()]
 
+    def _ensure_hub_notetype(self):
+        model = self.col.models.by_name(STARTER_NOTETYPE)
+        if model:
+            return model
+        model = self.col.models.new(STARTER_NOTETYPE)
+        for field_name in ("Word", "IPA", "Meaning", "Example", "Notes"):
+            self.col.models.add_field(model, self.col.models.new_field(field_name))
+        tmpl = self.col.models.new_template("Word Card")
+        tmpl["qfmt"] = STARTER_QFMT
+        tmpl["afmt"] = STARTER_AFMT
+        self.col.models.add_template(model, tmpl)
+        model["css"] = STARTER_CSS
+        self.col.models.add(model)
+        return self.col.models.by_name(STARTER_NOTETYPE)
+
+    def _ensure_starter_deck_config(self, deck_id):
+        conf_id = None
+        for cfg in self.col.decks.all_config():
+            if cfg.get("name") == STARTER_CONFIG_NAME:
+                conf_id = cfg["id"]
+                break
+        if conf_id is None:
+            conf_id = self.col.decks.add_config_returning_id(STARTER_CONFIG_NAME)
+            cfg = self.col.decks.get_config(conf_id)
+            cfg["new"]["perDay"] = STARTER_NEW_PER_DAY
+            self.col.decks.update_config(cfg)
+        deck_dict = self.col.decks.get(deck_id)
+        if deck_dict:
+            self.col.decks.set_config_id_for_deck_dict(deck_dict, conf_id)
+
+    def _existing_first_fields(self, deck_name):
+        escaped = deck_name.replace('"', '\\"')
+        nids = self.col.find_notes(f'deck:"{escaped}"')
+        existing = set()
+        for nid in nids:
+            note = self.col.get_note(nid)
+            if note.fields:
+                existing.add(strip_html(note.fields[0]).strip().lower())
+        return existing
+
+    def import_starter_deck(self, deck_info):
+        """Import a curated starter deck idempotently with a 10 new/day limit."""
+        with self.lock:
+            model = self._ensure_hub_notetype()
+            deck_name = deck_info["deckName"]
+            deck_id = self.col.decks.id(deck_name)
+            self._ensure_starter_deck_config(deck_id)
+            existing = self._existing_first_fields(deck_name)
+            added = skipped = 0
+            for card in deck_info["cards"]:
+                word = str(card["word"]).strip()
+                if word.lower() in existing:
+                    skipped += 1
+                    continue
+                note = self.col.new_note(model)
+                meaning_parts = []
+                if card.get("pos"):
+                    meaning_parts.append(f"<i>({html.escape(card['pos'])})</i> ")
+                meaning_parts.append(html.escape(card.get("meaning_vi") or ""))
+                if card.get("meaning_en"):
+                    meaning_parts.append(f"<br><small>{html.escape(card['meaning_en'])}</small>")
+                example_html = html.escape(card.get("example") or "")
+                if card.get("example_vi"):
+                    example_html += f"<br><small>{html.escape(card['example_vi'])}</small>"
+                note["Word"] = html.escape(word)
+                note["IPA"] = html.escape(card.get("ipa") or "")
+                note["Meaning"] = "".join(meaning_parts)
+                note["Example"] = example_html
+                note["Notes"] = html.escape(card.get("notes") or "")
+                note.tags = [str(t) for t in (card.get("tags") or []) if t]
+                self.col.add_note(note, deck_id)
+                existing.add(word.lower())
+                added += 1
+            if added and self.auth():
+                self.request_sync_soon()
+            return {"added": added, "skipped": skipped, "deckId": deck_id, "deckName": deck_name}
+
+    def quick_add_word(self, word, meaning, ipa="", example="", notes="", deck_name="From Shadowing", tags=None):
+        """Quickly add a single vocabulary word (e.g. tapped inside Shadowing Studio)."""
+        clean_word = str(word or "").strip()
+        if not clean_word:
+            raise AnkiError("Word can't be empty.")
+        clean_meaning = str(meaning or "").strip() or clean_word
+        with self.lock:
+            model = self._ensure_hub_notetype()
+            deck_id = self.col.decks.id(deck_name or "From Shadowing")
+            note = self.col.new_note(model)
+            note["Word"] = html.escape(clean_word)
+            note["IPA"] = html.escape(str(ipa or "").strip())
+            note["Meaning"] = html.escape(clean_meaning).replace("\n", "<br>")
+            note["Example"] = html.escape(str(example or "").strip())
+            note["Notes"] = html.escape(str(notes or "").strip())
+            note.tags = [str(t).strip() for t in (tags or ["shadowing"]) if str(t).strip()]
+            self.col.add_note(note, deck_id)
+            if self.auth():
+                self.request_sync_soon()
+            return {"id": note.id, "deck": deck_name or "From Shadowing"}
+
     def add_note(self, notetype_name, deck_name, fields, tags):
         with self.lock:
             model = self.col.models.by_name(notetype_name or "Basic")
@@ -377,7 +542,8 @@ class AnkiService:
             note.tags = [t for t in (tags or []) if t]
             deck_id = self.col.decks.id(deck_name or ADD_DECK)
             self.col.add_note(note, deck_id)
-            self.request_sync_soon()
+            if self.auth():
+                self.request_sync_soon()
             return note.id
 
     def search(self, query, limit=50):

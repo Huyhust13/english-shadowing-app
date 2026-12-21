@@ -26,6 +26,29 @@
   .login-form { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 6px; }
   .login-form input { flex: 1; min-width: 160px; }
 
+  /* Starter decks */
+  .starter-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .starter-head h2 { margin: 0; font-size: 0.92rem; color: var(--text); }
+  .starter-note { font-size: 0.78rem; color: var(--muted); margin: 0 0 12px; }
+  .starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .study-shell { max-width: 780px; margin: 0 auto; }
+  .vocab-add-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 960px) {
+    .vocab-add-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+    .vocab-add-grid > .card { margin-bottom: 0; }
+    #browseList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    #browseList .note-item:nth-child(2) { border-top: none; }
+    #browseList .empty { grid-column: 1 / -1; }
+  }
+  .starter-item { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--bg); display: flex; flex-direction: column; gap: 6px; }
+  .starter-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .starter-title { font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+  .starter-badge { font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+  .starter-desc { font-size: 0.8rem; color: var(--muted); margin: 0; }
+  .starter-preview { font-size: 0.76rem; color: var(--text); opacity: 0.85; }
+  .starter-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .starter-installed { font-size: 0.74rem; color: var(--success); font-weight: 600; }
+
   /* Sub tabs */
   .subtabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
   .subtabs a { padding: 9px 14px; color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -88,7 +111,7 @@
   <header class="page-head">
     <div>
       <h1>Vocab</h1>
-      <p>Your Anki collection, synced with AnkiWeb — study here, on Anki desktop or on your phone.</p>
+      <p>Study Starter Decks right here, or optionally connect your own AnkiWeb account to sync across devices.</p>
     </div>
     <button class="theme-btn" id="themeToggle" type="button">Dark</button>
   </header>
@@ -96,13 +119,15 @@
   <section class="card syncbar" id="syncbar" data-state="idle">
     <span class="sync-dot" aria-hidden="true"></span>
     <div class="sync-text"><div id="syncMsg">Checking…</div><div class="sub" id="syncSub"></div></div>
+    <button class="btn small" id="connectToggleBtn" type="button" hidden>Connect AnkiWeb (optional)</button>
     <button class="btn small" id="syncBtn" type="button">Sync now</button>
+    <button class="btn small danger" id="uploadBtn" type="button" hidden>Upload local to AnkiWeb</button>
     <button class="btn small danger" id="forceBtn" type="button" hidden>Replace with AnkiWeb copy</button>
     <form class="login-form" id="loginForm" hidden>
       <input class="input" type="email" id="loginUser" placeholder="AnkiWeb email" autocomplete="username" required>
       <input class="input" type="password" id="loginPass" placeholder="AnkiWeb password" autocomplete="current-password" required>
       <button class="btn primary small" type="submit">Log in</button>
-      <p class="muted small" style="margin:2px 0 0;width:100%">Use your own AnkiWeb account (free at ankiweb.net). Only a sync key is kept on the server, never your password. Vocab is optional: skip it if you don't use Anki.</p>
+      <p class="muted small" style="margin:2px 0 0;width:100%">Optional: connect your own AnkiWeb account (free at ankiweb.net) to sync with Anki desktop/mobile. Only a sync key is stored, never your password.</p>
     </form>
   </section>
 
@@ -124,10 +149,21 @@
         <tbody id="deckRows"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
       </table>
     </div>
+    <div class="card" id="starterCard">
+      <div class="starter-head">
+        <h2>Starter Decks (optional)</h2>
+        <button class="btn small" id="starterToggleBtn" type="button" hidden>Browse Starter Decks</button>
+      </div>
+      <div id="starterBody">
+        <p class="starter-note">Add ready-made decks to study right away (capped at 10 new cards/day). <b>Already use AnkiWeb on another device?</b> Log in &amp; sync first before adding starter decks to avoid sync conflicts.</p>
+        <div class="starter-grid" id="starterGrid"><div class="muted small">Loading starter decks…</div></div>
+      </div>
+    </div>
   </section>
 
   <!-- Study -->
   <section id="view-study" hidden>
+    <div class="study-shell">
     <div class="study-top">
       <div class="study-deck" id="studyDeck"></div>
       <div class="counts mono" id="studyCounts"></div>
@@ -154,10 +190,12 @@
       <p class="muted" id="congratsText">You've finished this deck for now.</p>
       <p><a class="btn" href="#decks">Back to decks</a> <a class="btn" href="#add">Add new words</a></p>
     </div>
+    </div>
   </section>
 
   <!-- Add -->
   <section id="view-add" hidden>
+    <div class="vocab-add-grid">
     <div class="card">
       <div class="row">
         <div class="field"><label for="addType">Note type</label><select id="addType"></select></div>
@@ -172,6 +210,7 @@
     <div class="card">
       <h2>Added recently</h2>
       <div id="recentList"></div>
+    </div>
     </div>
   </section>
 
@@ -219,27 +258,44 @@
 
   // ---- Sync bar -------------------------------------------------------------
 
+  var loginOpen = false;
+  var starterExpanded = null; // null = auto (open when user has 0 cards)
+
   function renderSync() {
     if (!state) return;
     var bar = $("syncbar");
     var s = state.sync || {};
-    bar.setAttribute("data-state", s.state || "idle");
+    var isLocalOnly = !state.loggedIn;
+    bar.setAttribute("data-state", isLocalOnly ? "idle" : (s.state || "idle"));
     var msg = s.message || (s.state === "idle" ? "Not synced yet in this session." : "");
     if (s.state === "ok" && s.lastSync) msg = "Synced with AnkiWeb at " + new Date(s.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    if (!state.loggedIn) msg = "Not logged in to AnkiWeb.";
+    if (isLocalOnly) msg = state.hasLocalCards ? "Local collection · Ready to study" : "Local mode · Pick a Starter Deck or add cards below";
     $("syncMsg").textContent = msg;
     var sub = [];
     if (state.username) sub.push(state.username);
     sub.push(state.cards + " cards");
+    if (isLocalOnly) sub.push("AnkiWeb optional");
     if (state.media && state.media.active) sub.push("Media: " + state.media.added);
     $("syncSub").textContent = sub.join(" · ");
-    $("loginForm").hidden = state.loggedIn && s.state !== "needs-login";
-    $("forceBtn").hidden = s.state !== "conflict";
-    $("syncBtn").disabled = s.state === "syncing" || !state.loggedIn;
+    var needsLogin = !isLocalOnly && s.state === "needs-login";
+    $("connectToggleBtn").hidden = !isLocalOnly;
+    $("connectToggleBtn").textContent = loginOpen ? "Hide AnkiWeb login" : "Connect AnkiWeb (optional)";
+    $("loginForm").hidden = !(needsLogin || (isLocalOnly && loginOpen));
+    var showConflict = s.state === "conflict";
+    var showEmptyUpload = s.state === "error" && /no collection yet/i.test(s.lastError || s.message || "");
+    $("forceBtn").hidden = !showConflict;
+    $("uploadBtn").hidden = !(showConflict || showEmptyUpload);
+    $("syncBtn").hidden = isLocalOnly;
+    $("syncBtn").disabled = s.state === "syncing" || isLocalOnly;
 
     clearTimeout(pollTimer);
     if (s.state === "syncing" || (state.media && state.media.active)) pollTimer = setTimeout(loadState, 3000);
   }
+
+  $("connectToggleBtn").addEventListener("click", function () {
+    loginOpen = !loginOpen;
+    renderSync();
+  });
 
   function loadState() {
     return Hub.api("GET", "/api/anki/state").then(function (st) {
@@ -253,17 +309,23 @@
     });
   }
 
-  function runSync(force) {
+  function runSync(opts) {
+    var payload = opts || {};
     $("syncbar").setAttribute("data-state", "syncing");
-    $("syncMsg").textContent = force ? "Downloading your collection from AnkiWeb…" : "Syncing with AnkiWeb…";
+    $("syncMsg").textContent = payload.forceDownload
+      ? "Downloading your collection from AnkiWeb…"
+      : payload.forceUpload
+        ? "Uploading your local collection to AnkiWeb…"
+        : "Syncing with AnkiWeb…";
     $("syncBtn").disabled = true;
-    return Hub.api("POST", "/api/anki/sync", force ? { forceDownload: true } : {}).then(function () {
+    return Hub.api("POST", "/api/anki/sync", payload).then(function () {
       return loadState();
     }).then(refreshView).catch(function (e) { Hub.toast(e.message); loadState(); });
   }
 
-  $("syncBtn").addEventListener("click", function () { runSync(false); });
-  Hub.armed($("forceBtn"), "Sure? Local unsynced changes are lost", function () { runSync(true); });
+  $("syncBtn").addEventListener("click", function () { runSync({}); });
+  Hub.armed($("forceBtn"), "Sure? Local unsynced changes are lost", function () { runSync({ forceDownload: true }); });
+  Hub.armed($("uploadBtn"), "Sure? Overwrites AnkiWeb copy", function () { runSync({ forceUpload: true }); });
   $("loginForm").addEventListener("submit", function (e) {
     e.preventDefault();
     $("syncMsg").textContent = "Logging in…";
@@ -323,24 +385,85 @@
       var body = $("deckRows");
       body.innerHTML = "";
       if (!decks.length) {
-        body.innerHTML = '<tr><td colspan="4" class="muted">No decks yet — sync with AnkiWeb first.</td></tr>';
-        return;
-      }
-      decks.forEach(function (d) {
-        var tr = document.createElement("tr");
-        tr.innerHTML =
-          '<td style="padding-left:' + (d.depth * 20) + 'px"><button class="deck-link" type="button">' + esc(d.name) + "</button>" +
-          ' <span class="muted small">' + d.total + "</span></td>" +
-          countCell(d.new, "c-new") + countCell(d.learn, "c-learn") + countCell(d.review, "c-review");
-        tr.querySelector(".deck-link").addEventListener("click", function () {
-          setStoredDeck(d.id);
-          location.hash = "#study";
+        body.innerHTML = '<tr><td colspan="4" class="muted">No decks yet — add a Starter Deck below, create a word in Add, or connect AnkiWeb.</td></tr>';
+      } else {
+        decks.forEach(function (d) {
+          var tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td style="padding-left:' + (d.depth * 20) + 'px"><button class="deck-link" type="button">' + esc(d.name) + "</button>" +
+            ' <span class="muted small">' + d.total + "</span></td>" +
+            countCell(d.new, "c-new") + countCell(d.learn, "c-learn") + countCell(d.review, "c-review");
+          tr.querySelector(".deck-link").addEventListener("click", function () {
+            setStoredDeck(d.id);
+            location.hash = "#study";
+          });
+          body.appendChild(tr);
         });
-        body.appendChild(tr);
-      });
+      }
       fillDeckDatalist();
+      loadStarterDecks();
     }).catch(function (e) {
       $("deckRows").innerHTML = '<tr><td colspan="4" class="muted">' + esc(e.message) + "</td></tr>";
+    });
+  }
+
+  function updateStarterVisibility() {
+    var hasCards = state && state.cards > 0;
+    var open = starterExpanded === null ? !hasCards : starterExpanded;
+    $("starterBody").hidden = !open;
+    $("starterToggleBtn").hidden = !hasCards;
+    $("starterToggleBtn").textContent = open ? "Hide Starter Decks" : "Browse Starter Decks";
+  }
+
+  $("starterToggleBtn").addEventListener("click", function () {
+    var currentlyOpen = !$("starterBody").hidden;
+    starterExpanded = !currentlyOpen;
+    updateStarterVisibility();
+  });
+
+  function loadStarterDecks() {
+    updateStarterVisibility();
+    return Hub.api("GET", "/api/anki/starter-decks").then(function (list) {
+      var grid = $("starterGrid");
+      grid.innerHTML = "";
+      list.forEach(function (d) {
+        var el = document.createElement("div");
+        el.className = "starter-item";
+        var installed = d.installedCount > 0;
+        el.innerHTML =
+          '<div class="starter-item-head"><span class="starter-title"></span><span class="starter-badge"></span></div>' +
+          '<p class="starter-desc"></p>' +
+          '<div class="starter-preview"></div>' +
+          '<div class="starter-foot"><span class="starter-meta muted small"></span><button class="btn primary small" type="button"></button></div>';
+        el.querySelector(".starter-title").textContent = d.title;
+        el.querySelector(".starter-badge").textContent = d.level;
+        el.querySelector(".starter-desc").textContent = d.description;
+        el.querySelector(".starter-preview").textContent = "Preview: " + (d.preview || []).join(" · ");
+        var meta = el.querySelector(".starter-meta");
+        if (installed) {
+          meta.className = "starter-installed";
+          meta.textContent = "✓ Added (" + d.installedCount + "/" + d.cardCount + ")";
+        } else {
+          meta.textContent = d.cardCount + " cards · 10 new/day";
+        }
+        var btn = el.querySelector("button");
+        btn.textContent = installed ? "Re-check / Update" : "Add deck";
+        if (installed) btn.className = "btn small";
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          btn.textContent = "Adding…";
+          Hub.api("POST", "/api/anki/starter-decks/" + encodeURIComponent(d.id) + "/import", {})
+            .then(function (res) {
+              Hub.toast("Added " + res.added + " card" + (res.added === 1 ? "" : "s") + " to " + res.deckName.replace(/::/g, " › ") + (res.skipped ? " (" + res.skipped + " already present)." : "."));
+              return loadState();
+            })
+            .then(loadDecks)
+            .catch(function (e) { Hub.toast(e.message, 4000); btn.disabled = false; btn.textContent = installed ? "Re-check / Update" : "Add deck"; });
+        });
+        grid.appendChild(el);
+      });
+    }).catch(function (e) {
+      $("starterGrid").innerHTML = '<div class="muted small">' + esc(e.message) + "</div>";
     });
   }
 

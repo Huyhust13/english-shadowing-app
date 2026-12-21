@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/shadowing-studio.css">
 <style>
   :root {
     --bg: #EEF3F7;
@@ -69,9 +70,27 @@
     -webkit-font-smoothing: antialiased;
   }
   .wrap {
-    max-width: 880px;
+    max-width: none;
+    width: 100%;
     margin: 0 auto;
-    padding: 28px 20px 64px;
+    padding: 24px 24px 64px;
+  }
+  @media (max-width: 640px) { .wrap { padding: 18px 14px 56px; } }
+  .shadow-top {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .shadow-top .streak-card,
+  .shadow-top .wave-card { margin-bottom: 0; }
+  @media (min-width: 900px) {
+    .shadow-top { grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.65fr); align-items: stretch; }
+  }
+  .manual-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  @media (min-width: 960px) {
+    .manual-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+    .manual-grid .clip-card { margin-bottom: 0; }
   }
   header.top {
     display: flex;
@@ -364,19 +383,207 @@
     <button class="theme-btn" id="themeToggle" type="button">Dark</button>
   </header>
 
-  <section class="streak-card">
-    <div class="streak-counter" id="streakCount">0</div>
-    <div class="streak-copy">
-      <div class="label">days of shadowing in a row</div>
-      <div class="sub" id="streakSub">Log today's session to start one.</div>
-    </div>
-  </section>
+  <div class="shadow-top">
+    <section class="streak-card">
+      <div class="streak-counter" id="streakCount">0</div>
+      <div class="streak-copy">
+        <div class="label">days of shadowing in a row</div>
+        <div class="sub" id="streakSub">Log today's session to start one.</div>
+      </div>
+    </section>
 
-  <section class="wave-card">
-    <h2>Last 14 days</h2>
-    <div class="wave-row" id="waveRow"></div>
-    <div class="wave-labels" id="waveLabels"></div>
-  </section>
+    <section class="wave-card">
+      <h2>Last 14 days</h2>
+      <div class="wave-row" id="waveRow"></div>
+      <div class="wave-labels" id="waveLabels"></div>
+    </section>
+  </div>
+
+  <nav class="subtabs" role="tablist" aria-label="Shadowing sections">
+    <button type="button" role="tab" data-view="studio" aria-selected="true">Studio</button>
+    <button type="button" role="tab" data-view="manual" aria-selected="false">Manual Log &amp; History</button>
+  </nav>
+
+  <!-- In-App Shadowing Studio -->
+  <div id="view-studio">
+    <section class="studio-card">
+      <h2>Open a clip</h2>
+      <div class="source-bar">
+        <input type="url" id="stUrlInput" placeholder="Paste YouTube link (e.g. https://www.youtube.com/watch?v=...)" autocomplete="off">
+        <button type="button" class="btn primary" id="stLoadUrlBtn">Load clip</button>
+      </div>
+      <div class="source-actions">
+        <button type="button" class="btn small" id="stPasteToggleBtn">Paste SRT / VTT / JSON3 / Text</button>
+        <span class="muted small">YouTube captions are cached on the server. Paste text anytime as fallback.</span>
+      </div>
+      <div class="paste-panel" id="stPastePanel" hidden>
+        <div class="paste-notice" id="stPasteNotice" hidden></div>
+        <div class="row-2">
+          <div class="field" style="margin:0">
+            <label for="stPasteTitle">Clip title</label>
+            <input type="text" id="stPasteTitle" placeholder="e.g. BBC 6 Minute English">
+          </div>
+          <div class="field" style="margin:0;max-width:160px">
+            <label for="stPasteLevel">Level</label>
+            <select id="stPasteLevel">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Fast">Fast</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="stPasteFile">Or load a subtitle file (.srt, .vtt, .json3, .txt)</label>
+          <input type="file" id="stPasteFile" accept=".srt,.vtt,.json3,.json,.txt">
+        </div>
+        <textarea id="stPasteSubs" placeholder="Paste .srt, .vtt, .json3 subtitles, or plain English transcript here…"></textarea>
+        <div class="form-actions">
+          <button type="button" class="btn primary small" id="stPasteImportBtn">Import &amp; open</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Player Stage -->
+    <section class="studio-card" id="stStage" hidden>
+      <div class="stage-head">
+        <div>
+          <h3 class="stage-title" id="stStageTitle"></h3>
+          <div class="stage-sub" id="stStageSub"></div>
+        </div>
+      </div>
+
+      <div class="stage-grid">
+        <div class="stage-main">
+          <div class="yt-wrap" id="stYtWrap" hidden></div>
+          <div class="tts-banner" id="stTtsBanner" hidden>
+            <span class="ic" aria-hidden="true">🔊</span>
+            <span id="stTtsLabel"></span>
+          </div>
+
+          <div class="focus-card">
+            <div class="focus-top">
+              <span class="focus-index" id="stFocusIndex">Sentence 1 / 1</span>
+              <div class="focus-toggles">
+                <button type="button" class="pill" id="stKaraokeToggle" aria-pressed="false">Karaoke</button>
+                <button type="button" class="pill" id="stViToggle" aria-pressed="true">VI Sub</button>
+                <button type="button" class="pill" id="stBlindToggle" aria-pressed="false">Blind</button>
+              </div>
+            </div>
+            <p class="focus-en" id="stFocusEn"></p>
+            <p class="focus-vi" id="stFocusVi"></p>
+            <div class="echo-bar" id="stEchoBar" hidden>
+              <span id="stEchoLabel">Your turn — shadow out loud</span>
+              <div class="echo-track"><div class="echo-fill" id="stEchoFill"></div></div>
+            </div>
+            <div class="word-popover" id="stWordPopover" hidden>
+              <div class="wp-head">
+                <div><span class="wp-word" id="stWpWord"></span> <span class="wp-ipa" id="stWpIpa"></span></div>
+                <button type="button" class="btn small" id="stWpCloseBtn" aria-label="Close">✕</button>
+              </div>
+              <div class="wp-def" id="stWpDef"></div>
+              <div class="wp-form">
+                <input type="text" id="stWpMeaning" placeholder="Meaning (EN or VI)">
+                <button type="button" class="btn primary small" id="stWpSaveBtn">➕ Save to Anki</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-dock">
+            <div class="transport-row">
+              <button type="button" class="dock-btn" id="stPrevBtn">⏮ Prev</button>
+              <button type="button" class="dock-btn primary" id="stPlayBtn">▶ Play</button>
+              <button type="button" class="dock-btn" id="stRepeatBtn">🔁 Repeat</button>
+              <button type="button" class="dock-btn" id="stNextBtn">⏭ Next</button>
+            </div>
+            <div class="options-row">
+              <div class="speed-group" id="stSpeedRow" aria-label="Playback speed"></div>
+              <div class="pill-row">
+                <button type="button" class="dock-btn small" id="stEchoToggle" style="padding:6px 10px;font-size:0.78rem">Echo Pause</button>
+                <button type="button" class="dock-btn small" id="stLoopToggle" style="padding:6px 10px;font-size:0.78rem">Loop 1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="record-row">
+            <button type="button" class="dock-btn" id="stRecBtn" style="padding:8px 14px">🎙️ Record</button>
+            <button type="button" class="dock-btn" id="stPlayMineBtn" style="padding:8px 14px" disabled>▶ My Voice</button>
+            <button type="button" class="dock-btn" id="stCompareBtn" style="padding:8px 14px" disabled>🎧 Compare</button>
+            <span class="record-hint">Audio stays in your browser only — never uploaded.</span>
+          </div>
+        </div>
+
+        <aside class="stage-side">
+          <div class="transcript-panel">
+            <div class="transcript-head">
+              <span>Full transcript</span>
+              <div class="transcript-head-actions">
+                <button type="button" class="pill pill-xs" id="stAutoScrollToggle" aria-pressed="true">Auto-scroll</button>
+                <span class="mono" id="stTranscriptCount"></span>
+              </div>
+            </div>
+            <div class="transcript-box" id="stTranscript" aria-label="Clip transcript"></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="finish-bar">
+        <div class="finish-stats">
+          Practiced: <b class="mono" id="stStatPracticed">0/0</b> ·
+          Reps: <b class="mono" id="stStatReps">0</b>
+          <button type="button" class="btn small" id="stAddRepBtn" style="margin-left:6px">+1 rep</button>
+        </div>
+        <button type="button" class="btn success" id="stFinishBtn">Finish &amp; Log Session</button>
+      </div>
+
+      <div class="finish-panel" id="stFinishPanel" hidden>
+        <div class="row-2">
+          <div class="field" style="margin:0;max-width:140px">
+            <label for="stFinishReps">Reps</label>
+            <input type="number" id="stFinishReps" min="1" max="1000" value="1">
+          </div>
+          <div class="field" style="margin:0">
+            <label>How did it feel?</label>
+            <div class="confidence-row">
+              <button type="button" class="conf-btn st-conf-btn" data-val="1">Rough</button>
+              <button type="button" class="conf-btn st-conf-btn" data-val="2" aria-pressed="true">OK</button>
+              <button type="button" class="conf-btn st-conf-btn" data-val="3">Smooth</button>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="stFinishNotes">Session notes</label>
+          <textarea id="stFinishNotes" rows="3"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn success" id="stFinishSubmitBtn">Save to Streak Log</button>
+          <button type="button" class="btn" id="stFinishCancelBtn">Cancel</button>
+        </div>
+      </div>
+
+      <div class="studio-keys">Space: play/pause · R: repeat · ←/→: prev/next · V: toggle VI · M: record</div>
+    </section>
+
+    <!-- Library -->
+    <section class="studio-card">
+      <div class="lib-header">
+        <div class="pill-row">
+          <button type="button" class="pill lib-tab-btn" data-tab="curated" aria-pressed="true">Curated Library</button>
+          <button type="button" class="pill lib-tab-btn" data-tab="mine" aria-pressed="false">My Saved Clips</button>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="pill lvl-filter-btn" data-level="All" aria-pressed="true">All</button>
+          <button type="button" class="pill lvl-filter-btn" data-level="Easy" aria-pressed="false">Easy</button>
+          <button type="button" class="pill lvl-filter-btn" data-level="Medium" aria-pressed="false">Medium</button>
+          <button type="button" class="pill lvl-filter-btn" data-level="Fast" aria-pressed="false">Fast</button>
+        </div>
+      </div>
+      <div class="clip-grid" id="stLibGrid"><div class="muted small">Loading library…</div></div>
+    </section>
+  </div>
+
+  <!-- Existing Manual Log & History -->
+  <div id="view-manual" hidden>
+  <div class="manual-grid">
 
   <section class="clip-card" id="clipCard">
     <div class="card-head">
@@ -422,6 +629,8 @@
     <h2>History</h2>
     <div id="historyList"></div>
   </section>
+  </div>
+  </div>
 
 </div>
 
@@ -827,6 +1036,10 @@
     document.getElementById("themeToggle").textContent = effectiveDark ? "Light" : "Dark";
   }
 
+  window.ShadowingTrackerRefresh = function () {
+    return fetchSessions().then(renderAll).catch(function (e) { console.error(e); });
+  };
+
   document.addEventListener("DOMContentLoaded", function () {
     setupConfidence();
     setupEditor();
@@ -854,5 +1067,6 @@
 })();
 </script>
 <script src="/static/app.js"></script>
+<script src="/static/shadowing-studio.js"></script>
 </body>
 </html>

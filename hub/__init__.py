@@ -18,7 +18,7 @@ from .notify import Notifier, PushChannel, TelegramAPI, TelegramChannel
 from .reminders import ReminderService
 from .telegram_bot import TelegramBot
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 
 @dataclass
@@ -62,8 +62,8 @@ def create_app(config=None):
         reminders=ReminderService(config.DATABASE, pool, notifier, config.PUBLIC_URL),
     )
 
-    from .routes import admin, anki, api, auth, me, pages
-    for module in (pages, auth, api, anki, me, admin):
+    from .routes import admin, anki, api, auth, me, pages, shadowing
+    for module in (pages, auth, api, anki, me, admin, shadowing):
         app.register_blueprint(module.bp)
 
     @app.errorhandler(HTTPException)
@@ -73,7 +73,7 @@ def create_app(config=None):
     @app.after_request
     def security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         return resp
 

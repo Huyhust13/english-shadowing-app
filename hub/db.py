@@ -104,6 +104,45 @@ MIGRATIONS = [
         value TEXT NOT NULL
     );
     """,
+    # 2: reserved; live v3.0 Pi databases already carry PRAGMA user_version = 2
+    #    from an earlier pre-squash migration, so Shadowing Studio lives in #3.
+    """
+    SELECT 1;
+    """,
+    # 3: in-app Shadowing Studio clips, shared YouTube subtitle cache, dictionary cache
+    """
+    CREATE TABLE IF NOT EXISTS shadowing_clips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        source_type TEXT NOT NULL CHECK (source_type IN ('youtube', 'custom')),
+        youtube_id TEXT NOT NULL DEFAULT '',
+        url TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        channel TEXT NOT NULL DEFAULT '',
+        level TEXT NOT NULL DEFAULT 'Medium',
+        accent TEXT NOT NULL DEFAULT '',
+        topic TEXT NOT NULL DEFAULT '',
+        segments_json TEXT NOT NULL DEFAULT '[]',
+        has_vi INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS shadowing_clips_user_created ON shadowing_clips (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS shadowing_clips_user_yt ON shadowing_clips (user_id, youtube_id);
+
+    CREATE TABLE IF NOT EXISTS yt_subtitle_cache (
+        youtube_id TEXT PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT '',
+        segments_json TEXT NOT NULL DEFAULT '[]',
+        has_vi INTEGER NOT NULL DEFAULT 0,
+        fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS dict_cache (
+        word TEXT PRIMARY KEY COLLATE NOCASE,
+        payload_json TEXT NOT NULL,
+        fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
 ]
 
 

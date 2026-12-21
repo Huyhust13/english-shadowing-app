@@ -15,6 +15,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css">
 <style>
+  .today-top { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
+  .today-top > .card { margin-bottom: 0; }
+  @media (min-width: 960px) {
+    .today-top { grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1.55fr); align-items: stretch; }
+  }
   .streak-card { display: flex; align-items: center; gap: 22px; }
   .streak-big { font-size: 2.8rem; font-weight: 700; color: var(--accent); line-height: 1; min-width: 2.2ch; text-align: right; }
   .streak-copy .label { font-weight: 600; }
@@ -87,14 +92,28 @@
     <button class="btn small" id="milestoneClose" type="button">Nice!</button>
   </section>
 
-  <section class="card streak-card" id="streakCard">
-    <div class="streak-big mono" id="fullStreak">0</div>
-    <div class="streak-copy">
-      <div class="label" id="fullStreakLabel">day streak</div>
-      <div class="sub" id="fullStreakSub">Do any habit today to start one.</div>
-      <div class="streak-meta" id="streakMeta"></div>
-    </div>
-  </section>
+  <div class="today-top">
+    <section class="card streak-card" id="streakCard">
+      <div class="streak-big mono" id="fullStreak">0</div>
+      <div class="streak-copy">
+        <div class="label" id="fullStreakLabel">day streak</div>
+        <div class="sub" id="fullStreakSub">Do any habit today to start one.</div>
+        <div class="streak-meta" id="streakMeta"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Last 14 days</h2>
+      <div class="grid14" id="grid14"></div>
+      <div class="legend" aria-label="Streak row legend">
+        <span>⭐ Perfect day</span>
+        <span>🔥 Streak day (1+ habit)</span>
+        <span>❄️ Freeze used</span>
+        <span>🩹 Earned back</span>
+      </div>
+      <div class="note-line" id="gridNote"></div>
+    </section>
+  </div>
 
   <section class="activities">
     <article class="card act" id="actVocab">
@@ -137,18 +156,6 @@
     </article>
   </section>
 
-  <section class="card">
-    <h2>Last 14 days</h2>
-    <div class="grid14" id="grid14"></div>
-    <div class="legend" aria-label="Streak row legend">
-      <span>⭐ Perfect day</span>
-      <span>🔥 Streak day (1+ habit)</span>
-      <span>❄️ Freeze used</span>
-      <span>🩹 Earned back</span>
-    </div>
-    <div class="note-line" id="gridNote"></div>
-  </section>
-
   <a class="card guide-link" href="/guide">
     <span class="guide-ic" aria-hidden="true">📖</span>
     <span><b>How to use English Hub</b><br><span class="muted small">A 20–30 minute daily routine, AI prompts to copy, and how to shadow well.</span></span>
@@ -166,9 +173,10 @@
 
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
-  // Vocab only counts for people who connected AnkiWeb; it's optional.
+  // Vocab counts once a user connects AnkiWeb OR adds cards locally (e.g. a Starter Deck).
+  function vocabOn() { return !!(data && (data.ankiActive || data.ankiConnected)); }
   function habits() {
-    return data && data.ankiConnected ? ["vocab", "practice", "shadow"] : ["practice", "shadow"];
+    return vocabOn() ? ["vocab", "practice", "shadow"] : ["practice", "shadow"];
   }
 
   function done(kind, iso) {
@@ -254,22 +262,23 @@
 
     // Vocab
     var reviews = data.anki[t] || 0;
+    var active = vocabOn();
     document.getElementById("actVocab").setAttribute("data-done", reviews > 0 ? "1" : "0");
     document.getElementById("vocabStat").innerHTML = reviews + "<small>reviewed today</small>";
     var vd = document.getElementById("vocabDetail");
     var vbtn = document.getElementById("vocabBtn");
-    vbtn.textContent = data.ankiConnected ? "Study" : "Connect";
-    vbtn.href = data.ankiConnected ? "/vocab#study" : "/vocab";
+    vbtn.textContent = active ? "Study" : "Start";
+    vbtn.href = active ? "/vocab#study" : "/vocab";
     if (!data.ankiAvailable) vd.textContent = "Anki isn't available: " + (data.ankiError || "not set up");
-    else if (!data.ankiConnected) {
-      document.getElementById("vocabStat").innerHTML = "Optional<small>not connected</small>";
-      vd.textContent = "Connect your own AnkiWeb account to study your decks here and count reviews.";
+    else if (!active) {
+      document.getElementById("vocabStat").innerHTML = "Optional<small>not started</small>";
+      vd.textContent = "Pick a Starter Deck to study immediately, or connect your own AnkiWeb account.";
     }
     else if (due === null) vd.textContent = "Checking what's due…";
     else vd.textContent = due.total === 0
-      ? "Nothing due right now. " + (due.synced ? "Synced " + due.synced + "." : "")
-      : plural(due.review, "review") + ", " + due.learn + " learning, " + due.new + " new still due.";
-    document.getElementById("vocabStreak").textContent = data.ankiConnected ? streakText("vocab") : "";
+      ? "Nothing due right now. " + (data.ankiConnected && due.synced ? "Synced " + due.synced + "." : (data.ankiConnected ? "" : "Local deck."))
+      : plural(due.review, "review") + ", " + due.learn + " learning, " + due.new + " new still due." + (data.ankiConnected ? "" : " (Local)");
+    document.getElementById("vocabStreak").textContent = active ? streakText("vocab") : "";
 
     // Practice
     var practiced = done("practice", t);
@@ -306,7 +315,7 @@
     var grid = document.getElementById("grid14");
     grid.innerHTML = "";
     var rows = [["vocab", "Vocab"], ["practice", "Practice"], ["shadow", "Shadowing"], ["streak", "Streak"]];
-    if (!data.ankiConnected) rows.shift();
+    if (!vocabOn()) rows.shift();
     rows.forEach(function (r) {
       var lbl = document.createElement("div");
       lbl.className = "rlabel";
@@ -353,7 +362,7 @@
   }
 
   function loadDue() {
-    if (data && !data.ankiConnected) return Promise.resolve();
+    if (data && !vocabOn()) return Promise.resolve();
     return Hub.api("GET", "/api/anki/decks").then(function (decks) {
       var top = decks.filter(function (d) { return d.depth === 0; });
       due = { new: 0, learn: 0, review: 0 };

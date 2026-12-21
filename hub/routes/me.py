@@ -37,6 +37,7 @@ def me():
                   "linked": tg is not None, "name": tg["name"] if tg else ""},
         push={"available": svc.push.available, "publicKey": svc.push.public_key, "devices": devices},
         anki={"available": svc.pool.available, "connected": anki is not None,
+              "active": svc.pool.is_active_vocab(u["id"]) if svc.pool.available else False,
               "username": anki["username"] if anki else ""},
     )
 

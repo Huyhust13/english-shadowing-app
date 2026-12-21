@@ -7,10 +7,12 @@
 A small, self-hosted web app for **daily English practice with friends**. Each person
 has their own private account and keeps three habits going, with one streak:
 
-1. **Vocab** — their own **Anki** collection, synced with their own AnkiWeb account
-   (optional).
+1. **Vocab** — their own local **Anki** collection with 4 optional **Starter Decks**
+   (10 new/day, zero setup required), and optional **AnkiWeb** sync.
 2. **Sentence practice** — a "done today" tick with a note (AI modes later).
-3. **Shadowing** — log the clip, reps, how it felt, and notes/script.
+3. **Shadowing** — an in-app **Shadowing Studio** (embedded YouTube, merged bilingual
+   subtitles, offline TTS drills, sentence loop/echo pause, client-side recording &
+   compare, 1-tap word save to Anki) plus manual session logging & history.
 
 The streak works like Duolingo's: any habit done keeps it going, every 7 perfect days
 (all habits) earn a freeze (hold 2) that covers a missed day, and a perfect day right
@@ -24,8 +26,9 @@ It runs on a Raspberry Pi at home and is published on the internet over HTTPS wi
 **Tailscale Funnel**. Accounts are invite-only.
 
 - How it's built and why (design patterns): **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
+- Upgrade roadmap & deferred features: **[docs/ROADMAP.md](docs/ROADMAP.md)**
 - Versions: `v1.0.0` Shadowing Tracker (single user) · `v2.0.0` English Hub (single
-  user, LAN) · `v3.0.0` multi-user, public link.
+  user, LAN) · `v3.0.0` multi-user, public link · `v3.1.0` Starter Decks & In-App Shadowing Studio.
 
 ---
 

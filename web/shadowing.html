@@ -498,7 +498,14 @@
             <div class="options-row">
               <div class="speed-group" id="stSpeedRow" aria-label="Playback speed"></div>
               <div class="pill-row">
-                <button type="button" class="dock-btn small" id="stEchoToggle" style="padding:6px 10px;font-size:0.78rem">Echo Pause</button>
+                <div class="echo-ctrl">
+                  <button type="button" class="dock-btn small" id="stEchoToggle" style="padding:6px 10px;font-size:0.78rem">Echo Pause</button>
+                  <div class="echo-ratio" id="stEchoRatioWrap" aria-label="Echo pause ratio">
+                    <button type="button" class="echo-step-btn" id="stEchoDown" title="Decrease echo pause" aria-label="Decrease echo pause">−</button>
+                    <span class="echo-ratio-val mono" id="stEchoRatioVal">1.25×</span>
+                    <button type="button" class="echo-step-btn" id="stEchoUp" title="Increase echo pause" aria-label="Increase echo pause">+</button>
+                  </div>
+                </div>
                 <button type="button" class="dock-btn small" id="stLoopToggle" style="padding:6px 10px;font-size:0.78rem">Loop 1</button>
               </div>
             </div>

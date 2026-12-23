@@ -12,12 +12,23 @@
   var SPEEDS = [0.7, 0.85, 1.0, 1.15];
   var KARAOKE_KEY = "english-hub-studio-karaoke";
   var AUTOSCROLL_KEY = "english-hub-studio-autoscroll";
+  var ECHO_RATIO_KEY = "english-hub-studio-echo-ratio";
+  var ECHO_MIN = 0.5;
+  var ECHO_MAX = 3.0;
+  var ECHO_STEP = 0.25;
   var storedKaraoke = false;
   var storedAutoScroll = true;
+  var storedEchoRatio = 1.25;
   try { storedKaraoke = localStorage.getItem(KARAOKE_KEY) === "1"; } catch (e) {}
   try {
     var rawAuto = localStorage.getItem(AUTOSCROLL_KEY);
     if (rawAuto !== null) storedAutoScroll = rawAuto === "1";
+  } catch (e) {}
+  try {
+    var rawRatio = parseFloat(localStorage.getItem(ECHO_RATIO_KEY));
+    if (!isNaN(rawRatio)) {
+      storedEchoRatio = Math.max(ECHO_MIN, Math.min(ECHO_MAX, Math.round(rawRatio / ECHO_STEP) * ECHO_STEP));
+    }
   } catch (e) {}
   var state = {
     curated: [],
@@ -32,6 +43,7 @@
     showVi: true,
     blind: false,
     echoMode: true,
+    echoRatio: storedEchoRatio,
     loopOne: false,
     playing: false,
     inEcho: false,
@@ -395,17 +407,34 @@
     }
   }
 
+  function formatRatio(r) {
+    var s = Number(r).toFixed(2).replace(/\.?0+$/, "");
+    return s + "×";
+  }
+
+  function renderEchoRatio() {
+    var valEl = $("stEchoRatioVal");
+    var downBtn = $("stEchoDown");
+    var upBtn = $("stEchoUp");
+    var wrap = $("stEchoRatioWrap");
+    if (valEl) valEl.textContent = formatRatio(state.echoRatio);
+    if (wrap) wrap.setAttribute("data-disabled", state.echoMode ? "0" : "1");
+    if (downBtn) downBtn.disabled = !state.echoMode || state.echoRatio <= ECHO_MIN;
+    if (upBtn) upBtn.disabled = !state.echoMode || state.echoRatio >= ECHO_MAX;
+  }
+
   function triggerEchoThenAdvance(durationSec) {
     stopEcho();
     state.inEcho = true;
-    var echoMs = Math.max(1800, Math.min(12000, Math.round(durationSec * 1250)));
+    var effectiveDur = durationSec / (state.speed || 1);
+    var echoMs = Math.max(1000, Math.min(30000, Math.round(effectiveDur * state.echoRatio * 1000)));
     var bar = $("stEchoBar");
     var fill = $("stEchoFill");
     var lbl = $("stEchoLabel");
     bar.hidden = false;
     fill.style.width = "0%";
     var start = Date.now();
-    lbl.textContent = "Your turn — shadow out loud (" + (echoMs / 1000).toFixed(1) + "s)";
+    lbl.textContent = "Your turn — shadow out loud (" + (echoMs / 1000).toFixed(1) + "s · " + formatRatio(state.echoRatio) + ")";
     state.echoInterval = setInterval(function () {
       var pct = Math.min(100, Math.round(((Date.now() - start) / echoMs) * 100));
       fill.style.width = pct + "%";
@@ -996,6 +1025,7 @@
     var tc = $("stTranscriptCount");
     if (tc) tc.textContent = (state.segIdx + 1) + "/" + state.clip.segments.length;
     $("stEchoToggle").classList.toggle("active", state.echoMode);
+    renderEchoRatio();
     $("stLoopToggle").classList.toggle("active", state.loopOne);
     $("stPrevBtn").disabled = state.segIdx <= 0;
     $("stNextBtn").disabled = state.segIdx >= state.clip.segments.length - 1;
@@ -1235,7 +1265,17 @@
       state.echoMode = !state.echoMode;
       if (!state.echoMode) stopEcho();
       renderFocus();
+      renderEchoRatio();
     });
+    function adjustEchoRatio(delta) {
+      var next = Math.max(ECHO_MIN, Math.min(ECHO_MAX, Math.round((state.echoRatio + delta) / ECHO_STEP) * ECHO_STEP));
+      if (next === state.echoRatio) return;
+      state.echoRatio = next;
+      try { localStorage.setItem(ECHO_RATIO_KEY, String(next)); } catch (e) {}
+      renderEchoRatio();
+    }
+    $("stEchoDown").addEventListener("click", function () { adjustEchoRatio(-ECHO_STEP); });
+    $("stEchoUp").addEventListener("click", function () { adjustEchoRatio(ECHO_STEP); });
     $("stLoopToggle").addEventListener("click", function () {
       state.loopOne = !state.loopOne;
       renderFocus();
@@ -1279,6 +1319,7 @@
   function init() {
     if (!$("view-studio")) return;
     renderSpeeds();
+    renderEchoRatio();
     bindEvents();
     loadLibraries();
   }

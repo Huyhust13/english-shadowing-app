@@ -435,6 +435,50 @@
   color: var(--bg);
   font-weight: 700;
 }
+.echo-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.echo-ratio {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+  transition: opacity 0.15s ease;
+}
+.echo-ratio[data-disabled="1"] {
+  opacity: 0.45;
+}
+.echo-step-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.echo-step-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.echo-step-btn:disabled {
+  cursor: not-allowed;
+}
+.echo-ratio-val {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 3.4ch;
+  text-align: center;
+  padding: 0 2px;
+  user-select: none;
+}
 
 /* Record & Compare bar */
 .record-row {
